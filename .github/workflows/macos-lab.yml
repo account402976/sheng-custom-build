@@ -25,6 +25,10 @@ on:
         description: Build the userdata root image
         type: boolean
         default: true
+      init_data:
+        description: Create a new installation Data seed if none exists
+        type: boolean
+        default: true
       export_build_inputs:
         description: Export cached XNU objects and the SDK for a local build
         type: boolean
@@ -57,8 +61,8 @@ jobs:
       UNIXNU_IPSW_JOBS: 16
       HOMEBREW_NO_AUTO_UPDATE: 1
       GITHUB_TOKEN: ${{ github.token }}
-      UNIXNU_UNIQUE_CHIP_ID: ${{ secrets.UNIXNU_UNIQUE_CHIP_ID }}
-      UNIXNU_LAB_PASSWORD: ${{ secrets.UNIXNU_LAB_PASSWORD }}
+      UNIXNU_UNIQUE_CHIP_ID: ${{ secrets.UNIXNU_UNIQUE_CHIP_ID || '00000001' }}
+      UNIXNU_LAB_PASSWORD: ${{ secrets.UNIXNU_LAB_PASSWORD || 'password' }}
     steps:
       - name: Check out device sources
         uses: actions/checkout@v4
@@ -278,13 +282,18 @@ jobs:
         id: build-images
         working-directory: device
         run: |
-          scripts/package.sh \
-            --os macos-27 \
-            --page-size "${{ inputs.page_size }}" \
-            --ram "${{ inputs.ram }}" \
-            --gpu-backend native \
-            --unixnu ../UniXNU \
+          args=(
+            --os macos-27
+            --page-size "${{ inputs.page_size }}"
+            --ram "${{ inputs.ram }}"
+            --gpu-backend native
+            --unixnu ../UniXNU
             --uefi ../uefi-sheng
+          )
+          if [ "${{ inputs.init_data }}" = "true" ]; then
+            args+=(--init-data)
+          fi
+          scripts/package.sh "${args[@]}"
 
       - name: Build root storage
         if: inputs.root_storage
