@@ -39,7 +39,7 @@ on:
         default: ""
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: macos-lab-${{ github.ref }}-${{ inputs.export_build_inputs && 'inputs' || 'images' }}-${{ inputs.page_size }}
@@ -366,3 +366,18 @@ jobs:
             ${{ steps.refs.outputs.work_dir }}/tree/.cache/xnu-work
             ${{ steps.refs.outputs.work_dir }}/tree/.cache/fakeroot
             ${{ steps.refs.outputs.work_dir }}/tree/build/xnu
+
+      - name: Publish boot package
+        if: ${{ inputs.root_storage == false && success() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="build-${GITHUB_RUN_ID}"
+          gh release create "$tag" \
+            artifacts/boot-8gb.img \
+            artifacts/payload.img \
+            artifacts/kernel.macho \
+            artifacts/package.manifest.json \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "UniXNU-sheng 27.3 8GB custom build ${GITHUB_RUN_ID}" \
+            --notes "Custom macOS 27.3 8GB boot package with PR #323 and PR #330. Boot payload/kernel only; reuse the existing userdata root image and keep the matching build seed."
